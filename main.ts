@@ -30,6 +30,12 @@ function pngSize(buf: Buffer): { width: number; height: number } {
   const magic = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
   if (buf.length < 33 || magic.some((b, i) => buf[i] !== b)) fail('entry asset is not a PNG');
   if (buf.toString('ascii', 12, 16) !== 'IHDR') fail('entry asset has no IHDR chunk');
+  // A whole PNG ends with the IEND chunk; a truncated file would pass the
+  // header checks above and still be refused by the gate.
+  const tail = buf.subarray(buf.length - 12);
+  if (tail.readUInt32BE(0) !== 0 || tail.toString('ascii', 4, 8) !== 'IEND') {
+    fail('entry asset is truncated: no IEND chunk at the end');
+  }
   return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
 }
 
